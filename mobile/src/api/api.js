@@ -77,7 +77,7 @@ getBaseUrl().then(url => {
 });
 
 const client = axios.create({
-  timeout: 20000,
+  timeout: 60000, // 60 seconds for image uploads
 });
 
 // Update base URL dynamically

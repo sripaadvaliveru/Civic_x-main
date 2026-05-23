@@ -4,7 +4,9 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LanguageProvider } from './src/context/LanguageContext';
 import { subscribeToIssueEvents } from './src/utils/realtime';
+import { registerDevice } from './src/utils/deviceVerification';
 
+// Original screens
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import ReportScreen from './src/screens/ReportScreen';
@@ -15,10 +17,15 @@ import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import RouteTrackingScreen from './src/screens/RouteTrackingScreen';
 
+// ✨ NEW MODERN UI SCREENS
+import ModernLoginScreen from './src/screens/ModernLoginScreen';
+import ModernHomeScreen from './src/screens/ModernHomeScreen';
+
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   useEffect(() => {
+    // Subscribe to realtime events
     const unsubscribe = subscribeToIssueEvents((payload) => {
       if (!payload) return;
       Alert.alert(
@@ -26,13 +33,21 @@ export default function App() {
         payload.message || 'An update is available.'
       );
     });
-    return unsubscribe;
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   return (
     <LanguageProvider>
       <NavigationContainer>
-        <Stack.Navigator initialRouteName="Login" screenOptions={{ headerShown: false }}>
+        <Stack.Navigator initialRouteName="ModernLogin" screenOptions={{ headerShown: false }}>
+          {/* ✨ NEW MODERN UI SCREENS */}
+          <Stack.Screen name="ModernLogin" component={ModernLoginScreen} />
+          <Stack.Screen name="ModernHome" component={ModernHomeScreen} />
+
+          {/* Original screens */}
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />

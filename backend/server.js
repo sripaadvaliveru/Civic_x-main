@@ -306,6 +306,8 @@ app.use("/api/issues", require("./routes/issues"));
 app.use("/api/routes", require("./routes/routes"));
 
 // API v1 Routes (Enhanced version with standardized responses)
+// Device verification routes
+app.use("/api/v1/device", require("./routes/api/v1/device"));
 // Temporarily disabled - uncomment after fixing module paths
 // app.use("/api/v1", require("./routes/api/v1"));
 

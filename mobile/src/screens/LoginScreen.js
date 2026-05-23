@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Alert } from 'react-native';
-import api from '../api/api';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, Button, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import api, { setToken } from '../api/api';
 import { saveToken, saveUser } from '../utils/auth';
 import { connectRealtime } from '../utils/realtime';
 import { useLanguage } from '../context/LanguageContext';
@@ -11,7 +11,20 @@ export default function LoginScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [showOtpInput, setShowOtpInput] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const { t } = useLanguage();
+
+  // Timer countdown effect
+  useEffect(() => {
+    let interval;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer]);
 
   const login = async () => {
     if (!email.trim() || !password.trim()) {
@@ -27,6 +40,7 @@ export default function LoginScreen({ navigation }) {
       if (resp.data.requiresOtp) {
         Alert.alert('OTP Sent', 'Please check your email for the login OTP.');
         setShowOtpInput(true);
+        setResendTimer(60); // Start 60 second countdown
         return;
       }
 
@@ -51,15 +65,40 @@ export default function LoginScreen({ navigation }) {
         email: email.trim().toLowerCase(),
         otp
       });
+
+      // Save token to storage AND set it in API client immediately
       await saveToken(resp.data.token);
+      await setToken(resp.data.token); // Ensure API client has the token now
+
       if (resp.data?.user) {
-        await saveUser(resp.data.user); // Ensure saveUser is imported
+        await saveUser(resp.data.user);
         await connectRealtime(resp.data.user);
       }
+
       navigation.replace('Report');
     } catch (err) {
       console.warn('OTP Verify error:', err);
       Alert.alert('Verification Failed', err?.response?.data?.message || 'Invalid OTP');
+    }
+  };
+
+  const resendOTP = async () => {
+    if (isResending || resendTimer > 0) return;
+
+    setIsResending(true);
+    try {
+      await api.post('/auth/resend-otp', {
+        email: email.trim().toLowerCase()
+      });
+      Alert.alert('Success', 'OTP has been resent to your email');
+      setResendTimer(60); // Reset timer to 60 seconds
+      setOtp(''); // Clear OTP input
+    } catch (err) {
+      console.warn('Resend OTP error:', err);
+      const errorMessage = err?.response?.data?.message || 'Failed to resend OTP. Please try again.';
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -78,7 +117,25 @@ export default function LoginScreen({ navigation }) {
           placeholderTextColor="#999"
         />
         <Button title="Verify OTP" onPress={verifyOtp} />
-        <View style={{ height: 10 }} />
+        <View style={{ height: 12 }} />
+
+        {/* Resend OTP Button */}
+        <TouchableOpacity
+          onPress={resendOTP}
+          disabled={resendTimer > 0 || isResending}
+          style={{
+            padding: 12,
+            backgroundColor: resendTimer > 0 ? '#e0e0e0' : '#007AFF',
+            borderRadius: 8,
+            alignItems: 'center',
+            marginBottom: 10
+          }}
+        >
+          <Text style={{ color: resendTimer > 0 ? '#999' : '#fff', fontWeight: '600' }}>
+            {isResending ? 'Resending...' : resendTimer > 0 ? `Resend OTP in ${resendTimer}s` : 'Resend OTP'}
+          </Text>
+        </TouchableOpacity>
+
         <Button title="Back" onPress={() => setShowOtpInput(false)} color="#999" />
       </View>
     );

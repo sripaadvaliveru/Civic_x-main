@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Alert, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, Button, StyleSheet, Alert, ScrollView, TouchableOpacity } from 'react-native';
 import api from '../api/api';
 import { saveToken } from '../utils/auth';
 import { connectRealtime } from '../utils/realtime';
@@ -14,7 +14,20 @@ export default function RegisterScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [showOtpInput, setShowOtpInput] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const { t } = useLanguage();
+
+  // Timer countdown effect
+  useEffect(() => {
+    let interval;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer]);
 
   const register = async () => {
     if (!name || !age || !phone || !email || !password) {
@@ -44,10 +57,31 @@ export default function RegisterScreen({ navigation }) {
       await api.post('/auth/register', payload);
       Alert.alert('Success', 'OTP sent to your email. Please verify.');
       setShowOtpInput(true);
+      setResendTimer(60); // Start 60 second countdown
     } catch (err) {
       console.warn('Register error:', err);
       const errorMessage = err?.response?.data?.message || err?.message || t('auth.checkCredentials');
       Alert.alert(t('auth.registerFailed'), errorMessage);
+    }
+  };
+
+  const resendOTP = async () => {
+    if (isResending || resendTimer > 0) return;
+
+    setIsResending(true);
+    try {
+      await api.post('/auth/resend-otp', {
+        email: email.trim().toLowerCase()
+      });
+      Alert.alert('Success', 'OTP has been resent to your email');
+      setResendTimer(60); // Reset timer to 60 seconds
+      setOtp(''); // Clear OTP input
+    } catch (err) {
+      console.warn('Resend OTP error:', err);
+      const errorMessage = err?.response?.data?.message || 'Failed to resend OTP. Please try again.';
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -85,7 +119,25 @@ export default function RegisterScreen({ navigation }) {
           placeholderTextColor="#999"
         />
         <Button title="Verify OTP" onPress={verifyOtp} />
-        <View style={{ height: 10 }} />
+        <View style={{ height: 12 }} />
+
+        {/* Resend OTP Button */}
+        <TouchableOpacity
+          onPress={resendOTP}
+          disabled={resendTimer > 0 || isResending}
+          style={{
+            padding: 12,
+            backgroundColor: resendTimer > 0 ? '#e0e0e0' : '#007AFF',
+            borderRadius: 8,
+            alignItems: 'center',
+            marginBottom: 10
+          }}
+        >
+          <Text style={{ color: resendTimer > 0 ? '#999' : '#fff', fontWeight: '600' }}>
+            {isResending ? 'Resending...' : resendTimer > 0 ? `Resend OTP in ${resendTimer}s` : 'Resend OTP'}
+          </Text>
+        </TouchableOpacity>
+
         <Button title="Back" onPress={() => setShowOtpInput(false)} color="#999" />
       </View>
     );

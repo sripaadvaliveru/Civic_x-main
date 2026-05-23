@@ -238,25 +238,64 @@ export default function IssueDetailScreen({ route }) {
               if (isAudio) {
                 return (
                   <View key={`audio-${idx}`} style={{ marginRight: 12 }}>
-                    <View style={{ width: 200, padding: 16, borderRadius: 8, backgroundColor: '#fce4ec', borderWidth: 1, borderColor: '#d63384' }}>
-                      <Text style={{ fontSize: 24, textAlign: 'center' }}>🎤</Text>
-                      <Text style={{ fontWeight: '600', color: '#d63384', marginTop: 8, textAlign: 'center' }}>{t('issues.playVoiceNote') || 'Voice Note'}</Text>
+                    <View style={{ width: 220, padding: 18, borderRadius: 12, backgroundColor: '#fff', borderWidth: 2, borderColor: '#d63384', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 }}>
+                      {/* Header with Mic Icon */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fce4ec', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                          <Text style={{ fontSize: 20 }}>🎤</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontWeight: '700', color: '#d63384', fontSize: 15 }}>Audio Recording</Text>
+                          <Text style={{ fontSize: 11, color: '#999', marginTop: 2 }}>Voice Note Attached</Text>
+                        </View>
+                      </View>
 
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, justifyContent: 'center' }}>
+                      {/* Playback Controls */}
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                         <TouchableOpacity
                           onPress={() => playAudio(mediaUri)}
-                          style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: isPlaying ? '#28a745' : '#d63384', borderRadius: 6, flex: 1, alignItems: 'center' }}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 12,
+                            paddingHorizontal: 16,
+                            backgroundColor: isPlaying ? '#28a745' : '#d63384',
+                            borderRadius: 8,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            shadowColor: '#000',
+                            shadowOffset: { width: 0, height: 1 },
+                            shadowOpacity: 0.2,
+                            shadowRadius: 2,
+                            elevation: 2
+                          }}
                         >
-                          <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>
-                            {isPlaying ? '⏸ Pause' : '▶ Play'}
+                          <Text style={{ fontSize: 18, marginRight: 6 }}>
+                            {isPlaying ? '⏸️' : '▶️'}
+                          </Text>
+                          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
+                            {isPlaying ? 'Pause' : 'Play'}
                           </Text>
                         </TouchableOpacity>
+
                         {sound && (
                           <TouchableOpacity
                             onPress={stopAudio}
-                            style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#dc3545', borderRadius: 6, alignItems: 'center' }}
+                            style={{
+                              paddingVertical: 12,
+                              paddingHorizontal: 14,
+                              backgroundColor: '#dc3545',
+                              borderRadius: 8,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              shadowColor: '#000',
+                              shadowOffset: { width: 0, height: 1 },
+                              shadowOpacity: 0.2,
+                              shadowRadius: 2,
+                              elevation: 2
+                            }}
                           >
-                            <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>⏹</Text>
+                            <Text style={{ fontSize: 16 }}>⏹️</Text>
                           </TouchableOpacity>
                         )}
                       </View>

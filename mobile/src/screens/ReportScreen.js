@@ -10,6 +10,7 @@ import { clearToken, getUser } from '../utils/auth';
 import { disconnectRealtime } from '../utils/realtime';
 import { useLanguage } from '../context/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import { getDeviceVerificationPayload, handleVerificationError } from '../utils/deviceVerification';
 
 const categories = ['Roads', 'Water', 'Sanitation', 'Electricity', 'Other'];
 const priorities = ['High', 'Medium', 'Low'];
@@ -30,7 +31,9 @@ export default function ReportScreen({ navigation }) {
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [audioUri, setAudioUri] = useState(null);
+  const [submitting, setSubmitting] = useState(false); // Loading state
   const fileInputRef = useRef(null);
+  const alertShownRef = useRef(false); // Prevent duplicate success alerts
   const { t } = useLanguage();
 
   // Cleanup sound on unmount
@@ -445,7 +448,6 @@ export default function ReportScreen({ navigation }) {
       const loc = await getCurrentLocationAsync();
       if (loc) {
         setLocation(loc);
-        setManualAddress(''); // Clear manual address when using current location
       } else {
         Alert.alert(t('report.locationDenied'), t('report.enableLocationPermission'));
       }
@@ -613,6 +615,15 @@ export default function ReportScreen({ navigation }) {
 
   const submit = async () => {
     if (!description) return Alert.alert(t('report.validation'), t('report.addDescription'));
+
+    // Prevent duplicate submissions
+    if (submitting) {
+      console.log('[SUBMIT] Already submitting, ignoring duplicate call');
+      return;
+    }
+
+    setSubmitting(true); // Show loading
+
     try {
       console.log('[SUBMIT] Starting issue submission...');
       const formData = new FormData();
@@ -669,12 +680,31 @@ export default function ReportScreen({ navigation }) {
         console.log('[SUBMIT] *** No EXIF data to send');
       }
 
+      // Add device verification payload for security
+      try {
+        const deviceVerification = await getDeviceVerificationPayload();
+        if (deviceVerification) {
+          formData.append('deviceVerification', JSON.stringify(deviceVerification));
+          console.log('[SUBMIT] Device verification added');
+        }
+      } catch (error) {
+        console.warn('[SUBMIT] Could not add device verification:', error);
+      }
+
       console.log('[SUBMIT] Sending request to /issues/create');
       const response = await api.post('/issues/create', formData);
       console.log('[SUBMIT] Success! Response:', response.data);
 
       // Reset form after successful submission
       resetForm();
+      setSubmitting(false); // Hide loading
+
+      // Prevent duplicate alert
+      if (alertShownRef.current) {
+        console.log('[SUBMIT] Alert already shown, skipping duplicate');
+        return;
+      }
+      alertShownRef.current = true;
 
       Alert.alert(
         t('report.success'),
@@ -682,18 +712,57 @@ export default function ReportScreen({ navigation }) {
         [
           {
             text: t('common.ok'),
-            onPress: () => navigation.navigate('MyIssues')
+            onPress: () => {
+              alertShownRef.current = false; // Reset for next submission
+              navigation.navigate('MyIssues');
+            }
           }
         ]
       );
     } catch (err) {
+      setSubmitting(false); // Hide loading
       console.error('[SUBMIT] Error submitting issue:', err);
       console.error('[SUBMIT] Error response:', err?.response?.data);
       console.error('[SUBMIT] Error message:', err?.message);
       console.error('[SUBMIT] Error stack:', err?.stack);
 
-      const errorMessage = err?.response?.data?.message || err?.message || t('report.tryAgain');
-      Alert.alert(t('report.uploadFailed'), errorMessage);
+      let errorMessage = t('report.tryAgain');
+      let errorTitle = t('report.uploadFailed');
+
+      // Check for VPN detection
+      if (err?.response?.data?.error_code === 'VPN_DETECTED') {
+        errorTitle = '🚫 VPN Detected';
+        const details = err.response.data.details || {};
+        errorMessage =
+          '⚠️ Cannot submit while using VPN/Proxy/Tor.\n\n' +
+          '🔒 Security Policy:\n' +
+          '• VPN must be disabled\n' +
+          '• Proxy/Tor not allowed\n\n' +
+          '✅ To submit:\n' +
+          '1. Disable VPN\n' +
+          '2. Use regular network\n' +
+          '3. Try again\n\n';
+
+        if (details.provider) {
+          errorMessage += `Detected: ${details.provider}`;
+        }
+
+        Alert.alert(errorTitle, errorMessage);
+        return;
+      }
+
+      // Other error messages
+      if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
+        errorMessage = 'Upload timeout! The server is taking too long. This might be because:\n\n• Image is too large\n• Network is slow\n• Backend is processing slowly\n\nTry:\n1. Use a smaller image\n2. Check your Wi-Fi\n3. Try again';
+      } else if (err.message === 'Network Error') {
+        errorMessage = 'Network error! Cannot reach the server.\n\nMake sure:\n1. PC and phone are on same Wi-Fi\n2. Backend is running on PC\n3. Windows Firewall allows port 4000';
+      } else if (err?.response?.data?.message) {
+        errorMessage = err.response.data.message;
+      } else if (err?.message) {
+        errorMessage = err.message;
+      }
+
+      Alert.alert(errorTitle, errorMessage);
     }
   };
 
@@ -737,36 +806,42 @@ export default function ReportScreen({ navigation }) {
       <Button title={t('report.recordVideo')} onPress={recordVideo} />
       <View style={{ height: 8 }} />
 
-      {!isRecording && !audioUri && (
-        <Button title="🎤 Record Voice Note" onPress={startRecording} color="#d63384" />
-      )}
+      {
+        !isRecording && !audioUri && (
+          <Button title="🎤 Record Voice Note" onPress={startRecording} color="#d63384" />
+        )
+      }
 
-      {isRecording && (
-        <View style={styles.audioPreview}>
-          <Text style={{ fontWeight: 'bold', marginBottom: 8, fontSize: 16, color: isPaused ? '#ff9800' : '#d63384' }}>
-            {isPaused ? '⏸ Paused' : '🎤 Recording...'}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            {!isPaused && (
-              <Button title="⏸ Pause" onPress={pauseRecording} color="#ff9800" />
-            )}
-            {isPaused && (
-              <Button title="▶ Resume" onPress={resumeRecording} color="#28a745" />
-            )}
-            <Button title="🛑 Stop" onPress={stopRecording} color="#dc3545" />
+      {
+        isRecording && (
+          <View style={styles.audioPreview}>
+            <Text style={{ fontWeight: 'bold', marginBottom: 8, fontSize: 16, color: isPaused ? '#ff9800' : '#d63384' }}>
+              {isPaused ? '⏸ Paused' : '🎤 Recording...'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {!isPaused && (
+                <Button title="⏸ Pause" onPress={pauseRecording} color="#ff9800" />
+              )}
+              {isPaused && (
+                <Button title="▶ Resume" onPress={resumeRecording} color="#28a745" />
+              )}
+              <Button title="🛑 Stop" onPress={stopRecording} color="#dc3545" />
+            </View>
           </View>
-        </View>
-      )}
+        )
+      }
 
-      {audioUri && (
-        <View style={styles.audioPreview}>
-          <Text style={{ fontWeight: 'bold', marginBottom: 5 }}>Voice Note Recorded</Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="▶ Play" onPress={playSound} />
-            <Button title="🗑 Delete" onPress={deleteRecording} color="#dc3545" />
+      {
+        audioUri && (
+          <View style={styles.audioPreview}>
+            <Text style={{ fontWeight: 'bold', marginBottom: 5 }}>Voice Note Recorded</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button title="▶ Play" onPress={playSound} />
+              <Button title="🗑 Delete" onPress={deleteRecording} color="#dc3545" />
+            </View>
           </View>
-        </View>
-      )}
+        )
+      }
 
       <View style={{ height: 12 }} />
       <ScrollView horizontal>
@@ -793,11 +868,7 @@ export default function ReportScreen({ navigation }) {
           onPress={useLocation}
           disabled={locationLoading}
         />
-        <Button
-          title={locationLoading ? t('report.loading') : t('report.useCurrentLocation')}
-          onPress={useLocation}
-          disabled={locationLoading}
-        />
+
 
         <View style={{ height: 12 }} />
 
@@ -850,25 +921,31 @@ export default function ReportScreen({ navigation }) {
         )}
       </View>
 
-      {location && (
-        <View style={styles.locationBox}>
-          <Text style={styles.locationLabel}>{t('report.locationSet')}</Text>
-          <Text style={styles.locationText}>
-            {location.address || `Lat ${location.latitude.toFixed(4)}, Lng ${location.longitude.toFixed(4)}`}
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              setLocation(null);
-            }}
-            style={styles.clearLocationButton}
-          >
-            <Text style={styles.clearLocationText}>{t('report.clearLocation')}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {
+        location && (
+          <View style={styles.locationBox}>
+            <Text style={styles.locationLabel}>{t('report.locationSet')}</Text>
+            <Text style={styles.locationText}>
+              {location.address || `Lat ${location.latitude.toFixed(4)}, Lng ${location.longitude.toFixed(4)}`}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setLocation(null);
+              }}
+              style={styles.clearLocationButton}
+            >
+              <Text style={styles.clearLocationText}>{t('report.clearLocation')}</Text>
+            </TouchableOpacity>
+          </View>
+        )
+      }
       <View style={{ height: 12 }} />
-      <Button title={t('report.submitIssue')} onPress={submit} />
-    </ScrollView>
+      <Button
+        title={submitting ? 'Uploading... Please wait' : t('report.submitIssue')}
+        onPress={submit}
+        disabled={submitting}
+      />
+    </ScrollView >
   );
 }
 

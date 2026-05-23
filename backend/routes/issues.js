@@ -76,6 +76,18 @@ router.post("/create", auth, upload.array("media", MAX_FILES), async (req, res) 
       }
     }
 
+    // Parse device verification if provided (logging only - no VPN checks)
+    let deviceVerification = null;
+    if (req.body.deviceVerification) {
+      try {
+        deviceVerification = JSON.parse(req.body.deviceVerification);
+        console.log('[ISSUE CREATE] ✅ Device verification received:', deviceVerification.device_id);
+        // VPN detection is DISABLED - allowing all submissions
+      } catch (err) {
+        console.error('[ISSUE CREATE] Error parsing device verification:', err);
+      }
+    }
+
     if (req.files && req.files.length > 0) {
       for (let i = 0; i < req.files.length; i++) {
         const file = req.files[i];
