@@ -21,6 +21,7 @@ router.get('/', (req, res) => {
         description: 'RESTful API for civic issue reporting and management',
         endpoints: {
             issues: '/api/v1/issues',
+            map: '/api/v1/issues/map',
             analytics: '/api/v1/analytics'
         },
         documentation: '/api/docs' // Future: Link to Swagger docs

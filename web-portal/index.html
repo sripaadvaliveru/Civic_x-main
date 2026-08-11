@@ -35,6 +35,23 @@
             font-size: 14px;
         }
 
+        .map-link {
+            color: #fff;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 7px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .map-link:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #fff;
+        }
+
+
         .container {
             max-width: 1200px;
             margin: 0 auto;
@@ -483,6 +500,7 @@
             <option value="en">English</option>
             <option value="hi">हिंदी</option>
         </select>
+        <a href="map.html" target="_blank" class="map-link" data-i18n="common.publicMap">🗺 Public Issue Map</a>
     </div>
     <!-- Login/Register View -->
     <div id="authView" class="auth-container">
@@ -591,7 +609,10 @@
                     <h1>Authority Dashboard</h1>
                     <div class="user-info" id="userInfo"></div>
                 </div>
-                <button id="logoutButton" class="btn-secondary" onclick="logout()">Logout</button>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <a href="map.html" target="_blank" class="btn-secondary" style="text-decoration:none; display:inline-block;">🗺 Public Map</a>
+                    <button id="logoutButton" class="btn-secondary" onclick="logout()">Logout</button>
+                </div>
             </div>
 
             <div class="nav-tabs">
@@ -662,6 +683,7 @@
                     languageLabel: 'Language',
                     portalTitle: 'Civic Authority Portal',
                     dashboardTitle: 'Authority Dashboard',
+                    publicMap: '🗺 Public Issue Map',
                     loggedInAs: 'Logged in as',
                     departmentLabel: 'Department',
                     loadingIssues: 'Loading issues...',
@@ -801,6 +823,7 @@
                     languageLabel: 'भाषा',
                     portalTitle: 'नागरिक प्राधिकरण पोर्टल',
                     dashboardTitle: 'प्राधिकरण डैशबोर्ड',
+                    publicMap: '🗺 सार्वजनिक समस्या मानचित्र',
                     loggedInAs: 'लॉग इन उपयोगकर्ता',
                     departmentLabel: 'विभाग',
                     loadingIssues: 'समस्याएँ लोड हो रही हैं...',

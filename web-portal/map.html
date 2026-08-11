@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civic Connect — Public Issue Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .map-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 14px 22px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.25);
+            z-index: 1000;
+            position: relative;
+        }
+
+        .map-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .map-header .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #06b6d4, #3b82f6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 800;
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.4);
+        }
+
+        .map-header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+        .map-header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+        .map-header .actions { display: flex; align-items: center; gap: 10px; }
+
+        .map-header a.portal-link {
+            color: #fff;
+            text-decoration: none;
+            font-size: 13px;
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .map-header a.portal-link:hover { background: rgba(255, 255, 255, 0.12); }
+
+        .lang-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .lang-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            padding: 12px 22px;
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .stat {
+            text-align: center;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat .num { font-size: 22px; font-weight: 800; }
+        .stat .label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; }
+        .stat.total .num { color: #0f172a; }
+        .stat.open .num { color: #f59e0b; }
+        .stat.progress .num { color: #8b5cf6; }
+        .stat.resolved .num { color: #10b981; }
+        .stat.today .num { color: #3b82f6; }
+
+        .filters-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 22px;
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .filters-bar label { font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; }
+
+        .filters-bar select {
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            font-size: 14px;
+            color: #0f172a;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .filters-bar select:focus { border-color: #3b82f6; }
+
+        .btn {
+            padding: 9px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary { background: linear-gradient(135deg, #06b6d4, #3b82f6); color: #fff; box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3); }
+        .btn-primary:hover { filter: brightness(1.08); }
+        .btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+        .btn-ghost:hover { background: #e2e8f0; }
+
+        #map {
+            height: calc(100vh - 236px);
+            width: 100%;
+            z-index: 1;
+        }
+
+        .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2); }
+        .leaflet-popup-content { margin: 0; width: 300px !important; }
+
+        .popup-card { font-family: inherit; }
+        .popup-img { width: 100%; height: 150px; object-fit: cover; border-radius: 12px 12px 0 0; }
+        .popup-body { padding: 12px 14px; }
+        .popup-body .popup-desc {
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 8px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .popup-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+        .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; color: #fff; letter-spacing: 0.02em; }
+        .badge.status-Pending { background: #f59e0b; }
+        .badge.status-Acknowledged { background: #3b82f6; }
+        .badge.status-In Progress { background: #8b5cf6; }
+        .badge.status-Resolved { background: #10b981; }
+        .badge.prio-High { background: #ef4444; }
+        .badge.prio-Medium { background: #f59e0b; }
+        .badge.prio-Low { background: #94a3b8; }
+        .badge.cat { background: #334155; }
+        .popup-addr { font-size: 12px; color: #64748b; line-height: 1.4; margin-bottom: 4px; }
+        .popup-date { font-size: 11px; color: #94a3b8; }
+        .popup-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+        .legend {
+            position: absolute;
+            bottom: 24px;
+            right: 14px;
+            z-index: 1000;
+            background: #fff;
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15);
+            font-size: 12px;
+        }
+
+        .legend h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 8px; }
+        .legend .item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; color: #334155; }
+        .legend .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.15); }
+
+        .map-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2000;
+            background: #0f172a;
+            color: #fff;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #06b6d4;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-banner {
+            display: none;
+            padding: 12px 22px;
+            background: #fef2f2;
+            color: #b91c1c;
+            border-bottom: 1px solid #fecaca;
+            font-size: 14px;
+        }
+
+        @media (max-width: 640px) {
+            .map-header h1 { font-size: 17px; }
+            #map { height: calc(100vh - 300px); }
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <header class="map-header">
+        <div class="brand">
+            <div class="logo">CX</div>
+            <div>
+                <h1 data-i18n="headerTitle">Civic Connect — Public Issue Map</h1>
+                <div class="sub" data-i18n="headerSub">See what's being reported in your city, live.</div>
+            </div>
+        </div>
+        <div class="actions">
+            <button class="lang-btn" id="langBtn" onclick="toggleLanguage()">हिंदी</button>
+            <a class="portal-link" href="index.html" data-i18n="portalLink">Authority Portal</a>
+        </div>
+    </header>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <div class="stats-bar">
+        <div class="stat total"><div class="num" id="statTotal">—</div><div class="label" data-i18n="statTotal">Total Issues</div></div>
+        <div class="stat open"><div class="num" id="statOpen">—</div><div class="label" data-i18n="statOpen">Pending</div></div>
+        <div class="stat progress"><div class="num" id="statProgress">—</div><div class="label" data-i18n="statProgress">In Progress</div></div>
+        <div class="stat resolved"><div class="num" id="statResolved">—</div><div class="label" data-i18n="statResolved">Resolved</div></div>
+        <div class="stat today"><div class="num" id="statToday">—</div><div class="label" data-i18n="statToday">Reported Today</div></div>
+    </div>
+
+    <div class="filters-bar">
+        <label data-i18n="statusFilter">Status</label>
+        <select id="statusFilter">
+            <option value="" data-i18n="allStatus">All Status</option>
+            <option value="Pending" data-i18n="statusPending">Pending</option>
+            <option value="Acknowledged" data-i18n="statusAcknowledged">Acknowledged</option>
+            <option value="In Progress" data-i18n="statusInProgress">In Progress</option>
+            <option value="Resolved" data-i18n="statusResolved">Resolved</option>
+        </select>
+        <label data-i18n="categoryFilter">Category</label>
+        <select id="categoryFilter">
+            <option value="" data-i18n="allCategories">All Categories</option>
+            <option value="Roads">Roads</option>
+            <option value="Water">Water</option>
+            <option value="Sanitation">Sanitation</option>
+            <option value="Electricity">Electricity</option>
+            <option value="Other">Other</option>
+        </select>
+        <label data-i18n="priorityFilter">Priority</label>
+        <select id="priorityFilter">
+            <option value="" data-i18n="allPriorities">All Priorities</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadIssues()" data-i18n="applyBtn">Apply</button>
+        <button class="btn btn-ghost" onclick="locateMe()" data-i18n="locateBtn">📍 My Location</button>
+        <button class="btn btn-ghost" onclick="resetFilters()" data-i18n="resetBtn">Reset</button>
+    </div>
+
+    <div id="map"></div>
+    <div class="map-loading" id="loading"><div class="spinner"></div><span data-i18n="loading">Loading issues...</span></div>
+
+    <div class="legend">
+        <h4 data-i18n="legendTitle">Status Legend</h4>
+        <div class="item"><span class="dot" style="background:#f59e0b"></span><span data-i18n="statusPending">Pending</span></div>
+        <div class="item"><span class="dot" style="background:#3b82f6"></span><span data-i18n="statusAcknowledged">Acknowledged</span></div>
+        <div class="item"><span class="dot" style="background:#8b5cf6"></span><span data-i18n="statusInProgress">In Progress</span></div>
+        <div class="item"><span class="dot" style="background:#10b981"></span><span data-i18n="statusResolved">Resolved</span></div>
+    </div>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = (params.get('api') || 'http://localhost:4000/api').replace(/\/+$/, '');
+
+        const i18n = {
+            en: {
+                headerTitle: 'Civic Connect — Public Issue Map',
+                headerSub: "See what's being reported in your city, live.",
+                portalLink: 'Authority Portal',
+                statTotal: 'Total Issues',
+                statOpen: 'Pending',
+                statProgress: 'In Progress',
+                statResolved: 'Resolved',
+                statToday: 'Reported Today',
+                statusFilter: 'Status',
+                categoryFilter: 'Category',
+                priorityFilter: 'Priority',
+                allStatus: 'All Status',
+                allCategories: 'All Categories',
+                allPriorities: 'All Priorities',
+                statusPending: 'Pending',
+                statusAcknowledged: 'Acknowledged',
+                statusInProgress: 'In Progress',
+                statusResolved: 'Resolved',
+                applyBtn: 'Apply',
+                locateBtn: '📍 My Location',
+                resetBtn: 'Reset',
+                loading: 'Loading issues...',
+                legendTitle: 'Status Legend',
+                addressUnknown: 'Address not available',
+                category: 'Category',
+                priority: 'Priority',
+                reportedOn: 'Reported on',
+                filterError: 'Failed to load issues. Check that the backend is running on port 4000.',
+                viewDetail: 'View detail',
+                resolutionDetail: 'More details in the Authority Portal'
+            },
+            hi: {
+                headerTitle: 'सिविक कनेक्ट — सार्वजनिक समस्या मानचित्र',
+                headerSub: 'देखें कि आपके शहर में क्या रिपोर्ट किया जा रहा है, लाइव।',
+                portalLink: 'प्राधिकरण पोर्टल',
+                statTotal: 'कुल समस्याएँ',
+                statOpen: 'लंबित',
+                statProgress: 'प्रगति में',
+                statResolved: 'हल हो गई',
+                statToday: 'आज रिपोर्ट की गईं',
+                statusFilter: 'स्थिति',
+                categoryFilter: 'श्रेणी',
+                priorityFilter: 'प्राथमिकता',
+                allStatus: 'सभी स्थितियाँ',
+                allCategories: 'सभी श्रेणियाँ',
+                allPriorities: 'सभी प्राथमिकताएँ',
+                statusPending: 'लंबित',
+                statusAcknowledged: 'स्वीकृत',
+                statusInProgress: 'प्रगति में',
+                statusResolved: 'हल हो गई',
+                applyBtn: 'लागू करें',
+                locateBtn: '📍 मेरा स्थान',
+                resetBtn: 'रीसेट',
+                loading: 'समस्याएँ लोड हो रही हैं...',
+                legendTitle: 'स्थिति संकेत',
+                addressUnknown: 'पता उपलब्ध नहीं',
+                category: 'श्रेणी',
+                priority: 'प्राथमिकता',
+                reportedOn: 'रिपोर्ट की तारीख',
+                filterError: 'समस्याएँ लोड करने में विफल। सुनिश्चित करें कि बैकएंड पोर्ट 4000 पर चल रहा है।',
+                viewDetail: 'विवरण देखें',
+                resolutionDetail: 'विवरण के लिए प्राधिकरण पोर्टल पर जाएँ'
+            }
+        };
+
+        let currentLang = 'en';
+        let allIssues = [];
+        let markerLayer = null;
+
+        const statusColors = {
+            'Pending': '#f59e0b',
+            'Acknowledged': '#3b82f6',
+            'In Progress': '#8b5cf6',
+            'Resolved': '#10b981'
+        };
+
+        const map = L.map('map').setView([20.5937, 78.9629], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        function t(key) {
+            const value = i18n[currentLang] && i18n[currentLang][key];
+            if (value) return value;
+            return i18n.en[key] || key;
+        }
+
+        function applyLanguage() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.textContent = t(key);
+            });
+            document.getElementById('langBtn').textContent = currentLang === 'en' ? 'हिंदी' : 'English';
+            document.documentElement.lang = currentLang;
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'hi' : 'en';
+            applyLanguage();
+            localStorage.setItem('civicMapLang', currentLang);
+        }
+
+        async function loadIssues() {
+            const status = document.getElementById('statusFilter').value;
+            const category = document.getElementById('categoryFilter').value;
+            const priority = document.getElementById('priorityFilter').value;
+
+            let url = `${API_BASE}/v1/issues/map`;
+            const qs = [];
+            if (status) qs.push(`status=${encodeURIComponent(status)}`);
+            if (category) qs.push(`category=${encodeURIComponent(category)}`);
+            if (priority) qs.push(`priority=${encodeURIComponent(priority)}`);
+            if (qs.length) url += '?' + qs.join('&');
+
+            document.getElementById('loading').style.display = 'flex';
+            document.getElementById('errorBanner').style.display = 'none';
+
+            try {
+                const response = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const json = await response.json();
+                allIssues = json.data || [];
+
+                renderMarkers();
+                updateStats();
+                document.getElementById('loading').style.display = 'none';
+            } catch (error) {
+                console.error('Map load error:', error);
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('errorBanner').textContent = t('filterError') + ` (${API_BASE}/v1/issues/map)`;
+                document.getElementById('errorBanner').style.display = 'block';
+            }
+        }
+
+        function renderMarkers() {
+            if (markerLayer) {
+                map.removeLayer(markerLayer);
+            }
+            markerLayer = L.layerGroup().addTo(map);
+
+            if (allIssues.length === 0) return;
+
+            const bounds = [];
+            allIssues.forEach(issue => {
+                const color = statusColors[issue.status] || '#64748b';
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div style="background:${color};width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12],
+                    popupAnchor: [0, -12]
+                });
+
+                const marker = L.marker([issue.lat, issue.lng], { icon, title: issue.description });
+                marker.bindPopup(buildPopup(issue));
+                markerLayer.addLayer(marker);
+                bounds.push([issue.lat, issue.lng]);
+            });
+
+            if (bounds.length === 1) {
+                map.setView(bounds[0], 14);
+            } else if (bounds.length > 1) {
+                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+            }
+        }
+
+        function buildPopup(issue) {
+            const imgHtml = issue.image
+                ? `<img class="popup-img" src="${issue.image}" alt="issue photo" onerror="this.style.display='none'">`
+                : '';
+            const address = issue.address || t('addressUnknown');
+            const date = new Date(issue.createdAt).toLocaleDateString(currentLang === 'hi' ? 'hi-IN' : 'en-IN', {
+                year: 'numeric', month: 'short', day: 'numeric'
+            });
+
+            return `
+                <div class="popup-card">
+                    ${imgHtml}
+                    <div class="popup-body">
+                        <div class="popup-desc">${escapeHtml(issue.description)}</div>
+                        <div class="popup-meta">
+                            <span class="badge status-${issue.status}">${t('status' + issue.status.replace(' ', '')) || issue.status}</span>
+                            <span class="badge prio-${issue.priority}">${issue.priority}</span>
+                            <span class="badge cat">${issue.category}</span>
+                        </div>
+                        <div class="popup-addr">📍 ${escapeHtml(address)}</div>
+                        <div class="popup-date">🗓 ${t('reportedOn')}: ${date}</div>
+                        ${issue.department ? `<div class="popup-date">🏛 ${issue.department}</div>` : ''}
+                    </div>
+                </div>`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function updateStats() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+            const total = allIssues.length;
+            const open = allIssues.filter(i => i.status === 'Pending').length;
+            const progress = allIssues.filter(i => i.status === 'In Progress').length;
+            const resolved = allIssues.filter(i => i.status === 'Resolved').length;
+            const todayCount = allIssues.filter(i => new Date(i.createdAt) >= today).length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statOpen').textContent = open;
+            document.getElementById('statProgress').textContent = progress;
+            document.getElementById('statResolved').textContent = resolved;
+            document.getElementById('statToday').textContent = todayCount;
+        }
+
+        function resetFilters() {
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('priorityFilter').value = '';
+            loadIssues();
+        }
+
+        function locateMe() {
+            if (!navigator.geolocation) {
+                document.getElementById('errorBanner').textContent = 'Geolocation not supported';
+                document.getElementById('errorBanner').style.display = 'block';
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    map.setView([pos.coords.latitude, pos.coords.longitude], 15);
+                    L.circleMarker([pos.coords.latitude, pos.coords.longitude], {
+                        radius: 8,
+                        color: '#06b6d4',
+                        fillColor: '#06b6d4',
+                        fillOpacity: 0.4,
+                        weight: 3
+                    }).addTo(map);
+                },
+                () => {
+                    document.getElementById('errorBanner').textContent = t('filterError');
+                    document.getElementById('errorBanner').style.display = 'block';
+                },
+                { enableHighAccuracy: true, timeout: 15000 }
+            );
+        }
+
+        document.getElementById('statusFilter').addEventListener('change', loadIssues);
+        document.getElementById('categoryFilter').addEventListener('change', loadIssues);
+        document.getElementById('priorityFilter').addEventListener('change', loadIssues);
+
+        currentLang = localStorage.getItem('civicMapLang') || (navigator.language && navigator.language.startsWith('hi') ? 'hi' : 'en');
+        applyLanguage();
+        loadIssues();
+    </script>
+</body>
+</html>

@@ -95,28 +95,44 @@ router.get('/', optionalApiKey, readLimiter, async (req, res) => {
 });
 
 /**
- * @route   GET /api/v1/issues/:id
- * @desc    Get single issue by ID
+ * @route   GET /api/v1/issues/map
+ * @desc    Get lightweight issue locations for public map display
  * @access  Public (with optional API key)
+ * @query   status, category, priority
  */
-router.get('/:id', optionalApiKey, readLimiter, async (req, res) => {
+router.get('/map', optionalApiKey, readLimiter, async (req, res) => {
     try {
-        const issue = await Issue.findById(req.params.id)
-            .populate('user', 'name email phone')
+        const { status, category, priority } = req.query;
+
+        const filter = {};
+        if (status) filter.status = status;
+        if (category) filter.category = category;
+        if (priority) filter.priority = priority;
+
+        const issues = await Issue.find(filter)
+            .select('_id description category priority status location createdAt assignedDepartment media.url media.type')
             .lean();
 
-        if (!issue) {
-            return res.notFound('Issue');
-        }
+        const markers = issues
+            .filter(i => i.location && i.location.latitude && i.location.longitude)
+            .map(i => ({
+                id: i._id.toString(),
+                description: i.description,
+                category: i.category || 'Other',
+                priority: i.priority || 'Medium',
+                status: i.status || 'Pending',
+                department: i.assignedDepartment || null,
+                lat: parseFloat(i.location.latitude),
+                lng: parseFloat(i.location.longitude),
+                address: i.location.address || '',
+                createdAt: i.createdAt,
+                image: (i.media || []).find(m => m.type === 'image')?.url || null
+            }));
 
-        const transformed = transformIssueForWebPortal(issue);
-        res.success(transformed, 'Issue retrieved successfully');
+        res.success(markers, `${markers.length} issue location(s) retrieved`);
     } catch (error) {
-        console.error('[API v1] Get issue error:', error);
-        if (error.kind === 'ObjectId') {
-            return res.error('INVALID_ID', 'Invalid issue ID', 400);
-        }
-        res.error('SERVER_ERROR', 'Error retrieving issue', 500);
+        console.error('[API v1] Get map issues error:', error);
+        res.error('SERVER_ERROR', 'Error retrieving map issues', 500);
     }
 });
 
@@ -209,6 +225,32 @@ router.get('/nearby', optionalApiKey, readLimiter, async (req, res) => {
     } catch (error) {
         console.error('[API v1] Get nearby issues error:', error);
         res.error('SERVER_ERROR', 'Error retrieving nearby issues', 500);
+    }
+});
+
+/**
+ * @route   GET /api/v1/issues/:id
+ * @desc    Get single issue by ID
+ * @access  Public (with optional API key)
+ */
+router.get('/:id', optionalApiKey, readLimiter, async (req, res) => {
+    try {
+        const issue = await Issue.findById(req.params.id)
+            .populate('user', 'name email phone')
+            .lean();
+
+        if (!issue) {
+            return res.notFound('Issue');
+        }
+
+        const transformed = transformIssueForWebPortal(issue);
+        res.success(transformed, 'Issue retrieved successfully');
+    } catch (error) {
+        console.error('[API v1] Get issue error:', error);
+        if (error.kind === 'ObjectId') {
+            return res.error('INVALID_ID', 'Invalid issue ID', 400);
+        }
+        res.error('SERVER_ERROR', 'Error retrieving issue', 500);
     }
 });
 
